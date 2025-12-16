@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model alimento {
+  id_alimento         Int                   @id @default(autoincrement())
+  nome                String                @db.VarChar(100)
+  calorias            Decimal?              @db.Decimal(10, 2)
+  proteinas           Decimal?              @db.Decimal(10, 2)
+  carboidratos        Decimal?              @db.Decimal(10, 2)
+  gorduras            Decimal?              @db.Decimal(10, 2)
+  tipo                String?               @db.VarChar(20)
+  composicao_cardapio composicao_cardapio[]
+}
+
+model cardapio {
+  id_cardapio         Int                   @id @default(autoincrement())
+  data                DateTime              @unique @db.Date
+  tipo_refeicao       String?               @db.VarChar(20)
+  composicao_cardapio composicao_cardapio[]
+  consumo             consumo[]
+}
+
+model categoria {
+  id_categoria Int       @id @default(autoincrement())
+  nome         String    @db.VarChar(50)
+  preco_atual  Decimal   @db.Decimal(10, 2)
+  usuario      usuario[]
+}
+
+model composicao_cardapio {
+  id_cardapio Int
+  id_alimento Int
+  alimento    alimento @relation(fields: [id_alimento], references: [id_alimento], onDelete: NoAction, onUpdate: NoAction)
+  cardapio    cardapio @relation(fields: [id_cardapio], references: [id_cardapio], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([id_cardapio, id_alimento])
+}
+
+model consumo {
+  id_consumo    Int       @id @default(autoincrement())
+  id_usuario    Int?
+  id_cardapio   Int?
+  valor_cobrado Decimal   @db.Decimal(10, 2)
+  data_hora     DateTime? @default(now()) @db.Timestamp(6)
+  status        String?   @default("CONFIRMADO") @db.VarChar(20)
+  cardapio      cardapio? @relation(fields: [id_cardapio], references: [id_cardapio], onDelete: NoAction, onUpdate: NoAction)
+  usuario       usuario?  @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model log_preco_categoria {
+  id_log         Int       @id @default(autoincrement())
+  id_categoria   Int?
+  preco_antigo   Decimal?  @db.Decimal
+  preco_novo     Decimal?  @db.Decimal
+  data_alteracao DateTime? @default(now()) @db.Timestamp(6)
+}
+
+model recarga {
+  id_recarga Int       @id @default(autoincrement())
+  id_usuario Int?
+  valor      Decimal   @db.Decimal(10, 2)
+  data_hora  DateTime? @default(now()) @db.Timestamp(6)
+  usuario    usuario?  @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model usuario {
+  id_usuario      Int        @id @default(autoincrement())
+  cpf             String     @unique @db.VarChar(14)
+  nome            String     @db.VarChar(100)
+  saldo           Decimal?   @default(0.00) @db.Decimal(10, 2)
+  senha           String     @db.VarChar(255)
+  total_gasto_mes Decimal?   @default(0.00) @db.Decimal(10, 2)
+  foto_url        String?
+  tipo_usuario    String?    @db.VarChar(20)
+  id_categoria    Int?
+  consumo         consumo[]
+  recarga         recarga[]
+  categoria       categoria? @relation(fields: [id_categoria], references: [id_categoria], onDelete: NoAction, onUpdate: NoAction)
+  vinculado       vinculado?
+  visitante       visitante?
+}
+
+model vinculado {
+  id_usuario Int     @id
+  matricula  String  @unique @db.VarChar(20)
+  usuario    usuario @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model visitante {
+  id_usuario   Int     @id
+  documento_rg String  @db.VarChar(20)
+  usuario      usuario @relation(fields: [id_usuario], references: [id_usuario], onDelete: NoAction, onUpdate: NoAction)
+}
