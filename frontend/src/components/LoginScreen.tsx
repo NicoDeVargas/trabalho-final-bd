@@ -17,21 +17,25 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
     setLoading(true);
 
     try {
-      const userFromDb = await loginUser(document, password);
+      const data = await loginUser(document, password);
+
+      // --- CORREÇÃO AQUI ---
+      // O backend novo retorna "id", "name", "balance".
+      // O código antigo esperava "id_usuario", "nome", "saldo".
+      // Aqui garantimos que ele pegue o dado certo independente do nome:
 
       const userType =
-        userFromDb.tipo_usuario === "consumidor" ? "consumidor" : "admin";
+        (data.type || data.tipo_usuario) === "admin" ? "admin" : "consumidor";
 
       const appUser: User = {
-        id: userFromDb.id_usuario.toString(),
-        name: userFromDb.nome,
-        document: userFromDb.cpf,
-        photo: userFromDb.foto_url || "https://github.com/shadcn.png",
-        balance:
-          typeof userFromDb.saldo === "string"
-            ? parseFloat(userFromDb.saldo)
-            : userFromDb.saldo,
-        type: userType, // Agora está passando "consumidor" corretamente
+        // Usa o ID que vier (do backend novo ou velho) e converte pra string com segurança
+        id: String(data.id || data.id_usuario),
+        name: data.name || data.nome,
+        document: data.document || data.cpf,
+        photo: data.photo || data.foto_url || "https://github.com/shadcn.png",
+        // Garante que é número
+        balance: Number(data.balance !== undefined ? data.balance : data.saldo),
+        type: userType,
       };
 
       onLogin(appUser);
@@ -43,6 +47,7 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
     }
   };
 
+  // --- AQUI ABAIXO É O SEU ESTILO ORIGINAL INTACTO ---
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
@@ -65,7 +70,7 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
                 value={document}
                 onChange={(e) => setDocument(e.target.value)}
                 className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-900"
-                placeholder="Digite seu login"
+                placeholder="Digite seu login (apenas números)"
                 required
               />
             </div>
@@ -85,7 +90,7 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 rounded-lg text-white transition-all duration-300 hover:opacity-90 bg-blue-900 disabled:opacity-50"
+              className="w-full py-3 rounded-lg text-white transition-all duration-300 hover:opacity-90 bg-blue-900 disabled:opacity-50 font-semibold text-lg"
             >
               {loading ? "Entrando..." : "Entrar"}
             </button>

@@ -1,10 +1,12 @@
-import { useState } from 'react';
-import { User, MenuData } from '../App';
-import { LogOut, ArrowUpCircle, ArrowDownCircle, History, X } from 'lucide-react';
-import { Calendar } from './Calendar';
-import { MenuDetails } from './MenuDetails';
-import { TransferModal } from './TransferModal';
-import { HistoryModal } from './HistoryModal';
+import { useState } from "react";
+import { User, MenuData } from "../App";
+import { LogOut, ArrowUpCircle, ArrowDownCircle, History } from "lucide-react";
+import { Calendar } from "./Calendar";
+import { MenuDetails } from "./MenuDetails";
+import { TransferModal } from "./TransferModal";
+import { HistoryModal } from "./HistoryModal";
+// 1. IMPORTANTE: Importamos a função da API
+import { rechargeBalance, transferBalance } from "../services/api";
 
 interface ConsumerPortalProps {
   user: User;
@@ -13,7 +15,12 @@ interface ConsumerPortalProps {
   onUpdateBalance: (newBalance: number) => void;
 }
 
-export function ConsumerPortal({ user, menuData, onLogout, onUpdateBalance }: ConsumerPortalProps) {
+export function ConsumerPortal({
+  user,
+  menuData,
+  onLogout,
+  onUpdateBalance,
+}: ConsumerPortalProps) {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [showRechargeModal, setShowRechargeModal] = useState(false);
@@ -27,14 +34,56 @@ export function ConsumerPortal({ user, menuData, onLogout, onUpdateBalance }: Co
     setSelectedDate(null);
   };
 
-  const handleTransfer = (amount: number) => {
-    onUpdateBalance(user.balance - amount);
-    setShowTransferModal(false);
+  // Lógica de Transferência (Você precisará criar a rota no back pra isso funcionar real depois)
+  // Dentro do ConsumerPortal.tsx
+
+  // Não esqueça de importar a função transferBalance lá em cima:
+  // ...
+
+  const handleTransfer = async (amount: number, recipient?: string) => {
+    if (!recipient) return;
+
+    try {
+      // Chama o backend para tirar de você e dar para o outro
+      const data = await transferBalance(user.id, recipient, amount);
+
+      if (data && data.success) {
+        onUpdateBalance(data.newBalance);
+        alert("Transferência realizada com sucesso!");
+        setShowTransferModal(false);
+      }
+    } catch (error) {
+      console.error("Erro na transferência:", error);
+      alert(
+        "Erro ao transferir. Verifique se o CPF do destinatário está correto."
+      );
+    }
   };
 
-  const handleRecharge = (amount: number) => {
-    onUpdateBalance(user.balance + amount);
-    setShowRechargeModal(false);
+  // 2. CORREÇÃO PRINCIPAL AQUI:
+  const handleRecharge = async (amount: number) => {
+    try {
+      // Chama o backend enviando o ID e o Valor
+      // user.id é string no front, mas o api.ts manda e o server.ts converte pra number.
+      const data = await rechargeBalance(user.id, amount);
+
+      // Se deu tudo certo, o backend retorna { success: true, newBalance: 210 }
+      if (data && data.newBalance !== undefined) {
+        // Atualiza a tela com o valor REAL que veio do banco
+        onUpdateBalance(data.newBalance);
+        alert("Recarga realizada com sucesso!");
+      } else {
+        // Fallback caso o retorno seja diferente
+        onUpdateBalance(user.balance + amount);
+      }
+
+      setShowRechargeModal(false);
+    } catch (error) {
+      console.error("Erro na recarga:", error);
+      alert(
+        "Erro ao conectar com o servidor. Verifique se o backend está rodando."
+      );
+    }
   };
 
   return (
@@ -134,7 +183,10 @@ export function ConsumerPortal({ user, menuData, onLogout, onUpdateBalance }: Co
       )}
 
       {showHistoryModal && (
-        <HistoryModal onClose={() => setShowHistoryModal(false)} />
+        <HistoryModal
+          userId={String(user.id)} // <--- ADICIONAMOS ESTA LINHA
+          onClose={() => setShowHistoryModal(false)}
+        />
       )}
     </div>
   );

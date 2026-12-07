@@ -1,82 +1,91 @@
-import { X, History, ArrowUpCircle, ArrowDownCircle, ShoppingBag } from 'lucide-react';
+import { useState, useEffect } from "react";
+import Axios from "axios";
+import {
+  X,
+  History,
+  ArrowUpCircle,
+  ArrowDownCircle,
+  ShoppingBag,
+} from "lucide-react";
 
 interface HistoryModalProps {
   onClose: () => void;
+  userId: string; // Adicionamos isso para saber de quem buscar!
 }
 
 interface Transaction {
   id: string;
-  type: 'recharge' | 'transfer' | 'purchase';
+  type: "recharge" | "transfer" | "purchase";
   amount: number;
   description: string;
   date: string;
   time: string;
 }
 
-export function HistoryModal({ onClose }: HistoryModalProps) {
-  // Mock transaction history
-  const transactions: Transaction[] = [
-    {
-      id: '1',
-      type: 'purchase',
-      amount: -15.00,
-      description: 'Almoço - 15/01/2025',
-      date: '15/01/2025',
-      time: '12:30'
-    },
-    {
-      id: '2',
-      type: 'recharge',
-      amount: 100.00,
-      description: 'Recarga via PIX',
-      date: '14/01/2025',
-      time: '08:15'
-    },
-    {
-      id: '3',
-      type: 'transfer',
-      amount: -20.00,
-      description: 'Transferência para João Pedro (Mat. 67890)',
-      date: '13/01/2025',
-      time: '14:45'
-    },
-    {
-      id: '4',
-      type: 'purchase',
-      amount: -15.00,
-      description: 'Almoço - 12/01/2025',
-      date: '12/01/2025',
-      time: '12:25'
-    },
-    {
-      id: '5',
-      type: 'recharge',
-      amount: 50.00,
-      description: 'Recarga via Cartão',
-      date: '10/01/2025',
-      time: '09:00'
-    }
-  ];
+export function HistoryModal({ onClose, userId }: HistoryModalProps) {
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const getIcon = (type: Transaction['type']) => {
+  // Busca os dados assim que o modal abre
+  useEffect(() => {
+    Axios.get(`http://localhost:3001/transactions/${userId}`)
+      .then((response) => {
+        // O banco retorna dados brutos, precisamos formatar para o visual
+        const formattedData = response.data.map((item: any) => {
+          const dataObj = new Date(item.created_at); // Assume que seu banco tem coluna created_at
+
+          return {
+            id: item.id,
+            // Aqui definimos o tipo baseado na descrição ou em uma coluna 'type' do banco
+            // Ajuste conforme o que você salvou no banco
+            type:
+              item.amount > 0
+                ? "recharge"
+                : item.description.includes("Transferência")
+                ? "transfer"
+                : "purchase",
+            amount: item.amount,
+            description: item.description,
+            date: dataObj.toLocaleDateString("pt-BR"),
+            time: dataObj.toLocaleTimeString("pt-BR", {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+          };
+        });
+
+        setTransactions(formattedData);
+        setLoading(false);
+      })
+      .catch((error) => {
+        console.error("Erro ao buscar histórico:", error);
+        setLoading(false);
+      });
+  }, [userId]);
+
+  const getIcon = (type: Transaction["type"]) => {
     switch (type) {
-      case 'recharge':
+      case "recharge":
         return <ArrowUpCircle className="w-5 h-5 text-green-600" />;
-      case 'transfer':
+      case "transfer":
         return <ArrowDownCircle className="w-5 h-5 text-blue-600" />;
-      case 'purchase':
+      case "purchase":
         return <ShoppingBag className="w-5 h-5 text-orange-600" />;
+      default:
+        return <ShoppingBag className="w-5 h-5 text-gray-600" />;
     }
   };
 
-  const getTypeLabel = (type: Transaction['type']) => {
+  const getTypeLabel = (type: Transaction["type"]) => {
     switch (type) {
-      case 'recharge':
-        return 'Recarga';
-      case 'transfer':
-        return 'Transferência';
-      case 'purchase':
-        return 'Compra';
+      case "recharge":
+        return "Recarga";
+      case "transfer":
+        return "Transferência";
+      case "purchase":
+        return "Compra";
+      default:
+        return "Outro";
     }
   };
 
@@ -99,39 +108,58 @@ export function HistoryModal({ onClose }: HistoryModalProps) {
 
         {/* Transactions List */}
         <div className="flex-1 overflow-y-auto p-6">
-          <div className="space-y-3">
-            {transactions.map(transaction => (
-              <div
-                key={transaction.id}
-                className="bg-slate-50 rounded-lg p-4 hover:bg-slate-100 transition-colors"
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start gap-3 flex-1">
-                    <div className="mt-1">
-                      {getIcon(transaction.type)}
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-slate-800">{transaction.description}</p>
-                      <div className="flex items-center gap-3 mt-1">
-                        <span className="text-xs text-slate-500">{transaction.date}</span>
-                        <span className="text-xs text-slate-500">{transaction.time}</span>
-                        <span className="text-xs bg-slate-200 text-slate-600 px-2 py-0.5 rounded">
-                          {getTypeLabel(transaction.type)}
-                        </span>
+          {loading ? (
+            <p className="text-center text-slate-500 mt-4">
+              Carregando histórico...
+            </p>
+          ) : transactions.length === 0 ? (
+            <p className="text-center text-slate-500 mt-4">
+              Nenhuma transação encontrada.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {transactions.map((transaction) => (
+                <div
+                  key={transaction.id}
+                  className="bg-slate-50 rounded-lg p-4 hover:bg-slate-100 transition-colors"
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-start gap-3 flex-1">
+                      <div className="mt-1">{getIcon(transaction.type)}</div>
+                      <div className="flex-1">
+                        <p className="text-slate-800">
+                          {transaction.description}
+                        </p>
+                        <div className="flex items-center gap-3 mt-1">
+                          <span className="text-xs text-slate-500">
+                            {transaction.date}
+                          </span>
+                          <span className="text-xs text-slate-500">
+                            {transaction.time}
+                          </span>
+                          <span className="text-xs bg-slate-200 text-slate-600 px-2 py-0.5 rounded">
+                            {getTypeLabel(transaction.type)}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="text-right">
-                    <p className={`text-lg ${
-                      transaction.amount > 0 ? 'text-green-600' : 'text-red-600'
-                    }`}>
-                      {transaction.amount > 0 ? '+' : ''}R$ {Math.abs(transaction.amount).toFixed(2)}
-                    </p>
+                    <div className="text-right">
+                      <p
+                        className={`text-lg ${
+                          transaction.amount > 0
+                            ? "text-green-600"
+                            : "text-red-600"
+                        }`}
+                      >
+                        {transaction.amount > 0 ? "+" : ""}R${" "}
+                        {Math.abs(transaction.amount).toFixed(2)}
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Footer */}
